@@ -1,0 +1,32 @@
+services:
+  agent_team:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.agent_team
+    ports:
+      - "8000:8000"
+    environment:
+      - GOOGLE_API_KEY
+      - GITHUB_TOKEN
+      - config__agents__slack__endpoint=http://slack-agent:8001
+
+  slack-agent:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.slack_agent
+    ports:
+      - "8001:8001"
+    environment:
+      - GOOGLE_API_KEY
+      - SLACK_USER_TOKEN
+
+  slack-bot:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.slack_bot
+    depends_on:
+      - agent_team
+    environment:
+      - SLACK_BOT_TOKEN
+      - SLACK_APP_TOKEN
+      - config__interfaces__slack_bot__agent_team_endpoint=http://agent_team:8000

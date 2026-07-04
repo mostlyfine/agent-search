@@ -1,0 +1,16 @@
+FROM python:3.11-slim
+WORKDIR /app
+RUN pip install --no-cache-dir uv supervisor
+COPY pyproject.toml ./
+COPY shared shared
+COPY agents agents
+COPY agent_team agent_team
+COPY interfaces interfaces
+COPY config config
+COPY instructions instructions
+COPY docker/supervisord.conf /etc/supervisor/conf.d/agent-search.conf
+RUN uv sync --no-dev
+EXPOSE 8000 8001
+ENV config__agents__slack__endpoint=http://localhost:8001
+ENV config__interfaces__slack_bot__agent_team_endpoint=http://localhost:8000
+CMD ["supervisord", "-c", "/etc/supervisor/conf.d/agent-search.conf"]
