@@ -1,11 +1,11 @@
 FROM python:3.11-slim
 WORKDIR /app
 RUN pip install --no-cache-dir uv
-COPY pyproject.toml ./
+COPY pyproject.toml uv.lock ./
 COPY shared shared
 COPY agents agents
 COPY config config
 COPY instructions instructions
-RUN uv sync --no-dev
+RUN uv sync --frozen --no-dev
 EXPOSE 8001
 CMD ["uv", "run", "uvicorn", "agents.slack.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8001"]
