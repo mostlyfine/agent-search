@@ -79,10 +79,14 @@ use_vertex_ai = false          # true で Vertex AI 経由(ADC認証)に切替
 backend = "in_memory"          # "database" (SQLite/PostgreSQL) も選択可
 # db_url_env = "SESSION_DB_URL"
 
+[agent_team]
+host = "0.0.0.0"
+port = 8000                     # to_a2a で公開する自身のリッスンポート
+
 [interfaces.slack_bot]
 mode = "socket"                 # local向け。Cloud Run/ECSでは "http"
 token_env = "SLACK_BOT_TOKEN"
-agent_team_endpoint = "http://localhost:8000"
+agent_team_endpoint = "http://localhost:8000"   # agent_team.host/portへの接続先
 
 [agents.github]
 mode = "in_process"
@@ -91,12 +95,15 @@ instruction_path = "instructions/github.md"   # 省略時は内蔵デフォル�
 
 [agents.slack]
 mode = "a2a"
-endpoint = "http://slack-agent:8001"
+host = "0.0.0.0"
+port = 8001                     # 自身が to_a2a で公開するリッスンポート(mode=a2aの場合のみ使用)
+endpoint = "http://slack-agent:8001"           # agent_teamがこのagentに接続する際の接続先
 token_env = "SLACK_USER_TOKEN"
 instruction_path = "instructions/slack.md"
 ```
 
 - `shared/config.py`がTOML読み込み+環境変数オーバーライドのマージを行い、単一の設定オブジェクトを構築する。interface/agent team/agentの各エントリポイントはこの設定ローダーを共通利用する。
+- `agent_team_endpoint`や`agents.<name>.endpoint`のような接続先URLは、デプロイトポロジー(docker-composeのサービス名 / 統合イメージ内の`localhost` / Cloud Run・ECSでの公開URL)によって値が変わる。TOML内はdocker-compose構成でのデフォルト値とし、統合イメージ構成やCloud Run/ECSでは環境変数オーバーライド(`config__agents__slack__endpoint=http://localhost:8001`等)で実環境に合わせた値に差し替える。
 - セッションバックエンドは今回`in_memory`と`database`(SQLite/PostgreSQL、ADK標準の`DatabaseSessionService`)のみ実装する。GCS/S3バックエンドはADKの`BaseSessionService`を自前実装すれば`backend`値を追加するだけで拡張できる構造とし、今回は未実装(将来スコープ)。
 
 ### instructions
@@ -149,7 +156,7 @@ Slack上の会話セッション(ADK Session)はSlackスレッド単位で継続
   - **ECS**: 同一Dockerイメージ群をタスク定義に載せFargate等で起動。環境変数でconfigをオーバーライドする。
 - **統合イメージ構成**(小規模・単一コンテナ運用向け)
   - `Dockerfile.all-in-one`で全コード(interfaces/agent_team/agents/shared/config/instructions)を1イメージに含め、`supervisord`などのプロセスマネージャでコンテナ起動時にAgent Team(A2Aサーバー)・Slack Agent(A2Aサーバー)・Slack Bot(interface)の3プロセスを同時起動する。
-  - config.tomlの`mode`設定(in_process/a2a)はそのまま活かせるため、個別イメージ構成と設定を共有できる。
+  - config.tomlの`mode`設定(in_process/a2a)はそのまま活かせるが、同一コンテナ内でプロセス間通信を行うため、`agents.slack.endpoint`や`interfaces.slack_bot.agent_team_endpoint`は環境変数オーバーライドで`http://localhost:<port>`に差し替える(docker-compose構成のサービス名ホストは統合イメージでは名前解決できないため)。
   - `docker run agent-search:all-in-one`のように1コンテナ・1コマンドで起動でき、local検証やCloud Run/ECSでの単一サービス運用の選択肢として利用する。
 
 ## テスト方針
