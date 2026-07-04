@@ -1,0 +1,28 @@
+[llm]
+model = "gemini-flash-latest"
+use_vertex_ai = false
+
+[session]
+backend = "in_memory"
+
+[agent_team]
+host = "0.0.0.0"
+port = 8000
+
+[interfaces.slack_bot]
+mode = "socket"
+token_env = "SLACK_BOT_TOKEN"
+agent_team_endpoint = "http://localhost:8000"
+
+[agents.github]
+mode = "in_process"
+token_env = "GITHUB_TOKEN"
+instruction_path = "instructions/github.md"
+
+[agents.slack]
+mode = "a2a"
+host = "0.0.0.0"
+port = 8001
+endpoint = "http://slack-agent:8001"
+token_env = "SLACK_USER_TOKEN"
+instruction_path = "instructions/slack.md"
