@@ -21,14 +21,21 @@ class FakeSessionService:
         return MagicMock(id=session_id or f"session-for-{user_id}")
 
 
-def make_fake_runner_factory(text_by_agent_name: dict, delay_by_agent_name: dict | None = None):
+def make_fake_runner_factory(
+    text_by_agent_name: dict,
+    delay_by_agent_name: dict | None = None,
+    raise_by_agent_name: dict | None = None,
+):
     delay_by_agent_name = delay_by_agent_name or {}
+    raise_by_agent_name = raise_by_agent_name or {}
 
     class FakeRunner:
         def __init__(self, agent, app_name, session_service):
             self._agent = agent
 
         async def run_async(self, user_id, session_id, new_message):
+            if self._agent.name in raise_by_agent_name:
+                raise raise_by_agent_name[self._agent.name]
             delay = delay_by_agent_name.get(self._agent.name, 0)
             if delay:
                 await asyncio.sleep(delay)
@@ -159,3 +166,105 @@ async def test_handle_query_records_error_when_agent_output_is_unparseable():
     assert response.results == []
     assert len(response.errors) == 1
     assert response.errors[0].startswith("github: ")
+
+
+async def test_handle_query_records_error_when_agent_raises_unexpected_exception():
+    router_agent = make_agent("router_agent")
+    summarizer_agent = make_agent("summarizer_agent")
+    github_agent = make_agent("github_agent")
+    slack_agent = make_agent("slack_agent")
+
+    text_by_agent = {
+        "router_agent": '```json\n["github", "slack"]\n```',
+        "github_agent": '```json\n[{"title": "gh issue", "url": "http://gh", "snippet": "s1"}]\n```',
+        "slack_agent": '```json\n[]\n```',
+        "summarizer_agent": "Found one GitHub issue; Slack failed.",
+    }
+
+    with patch.object(
+        orchestrator,
+        "Runner",
+        make_fake_runner_factory(
+            text_by_agent, raise_by_agent_name={"slack_agent": RuntimeError("boom")}
+        ),
+    ):
+        response = await orchestrator.handle_query(
+            router_agent=router_agent,
+            summarizer_agent=summarizer_agent,
+            search_agents={"github": github_agent, "slack": slack_agent},
+            agent_sources={"github": "github", "slack": "slack"},
+            session_service=FakeSessionService(),
+            query="find bug X",
+        )
+
+    assert [r.model_dump() for r in response.results] == [
+        {"source": "github", "title": "gh issue", "url": "http://gh", "snippet": "s1"}
+    ]
+    assert response.errors == ["slack: boom"]
+
+
+async def test_handle_query_falls_back_to_all_agents_when_router_raises():
+    router_agent = make_agent("router_agent")
+    summarizer_agent = make_agent("summarizer_agent")
+    github_agent = make_agent("github_agent")
+
+    text_by_agent = {
+        "router_agent": "irrelevant",
+        "github_agent": '```json\n[{"title": "gh issue", "url": "http://gh", "snippet": "s1"}]\n```',
+        "summarizer_agent": "Found one GitHub issue.",
+    }
+
+    with patch.object(
+        orchestrator,
+        "Runner",
+        make_fake_runner_factory(
+            text_by_agent, raise_by_agent_name={"router_agent": RuntimeError("router down")}
+        ),
+    ):
+        response = await orchestrator.handle_query(
+            router_agent=router_agent,
+            summarizer_agent=summarizer_agent,
+            search_agents={"github": github_agent},
+            agent_sources={"github": "github"},
+            session_service=FakeSessionService(),
+            query="find bug X",
+        )
+
+    assert [r.model_dump() for r in response.results] == [
+        {"source": "github", "title": "gh issue", "url": "http://gh", "snippet": "s1"}
+    ]
+
+
+async def test_handle_query_degrades_summary_when_summarizer_fails():
+    router_agent = make_agent("router_agent")
+    summarizer_agent = make_agent("summarizer_agent")
+    github_agent = make_agent("github_agent")
+
+    text_by_agent = {
+        "router_agent": '```json\n["github"]\n```',
+        "github_agent": '```json\n[{"title": "gh issue", "url": "http://gh", "snippet": "s1"}]\n```',
+        "summarizer_agent": "irrelevant",
+    }
+
+    with patch.object(
+        orchestrator,
+        "Runner",
+        make_fake_runner_factory(
+            text_by_agent,
+            raise_by_agent_name={"summarizer_agent": RuntimeError("summarizer down")},
+        ),
+    ):
+        response = await orchestrator.handle_query(
+            router_agent=router_agent,
+            summarizer_agent=summarizer_agent,
+            search_agents={"github": github_agent},
+            agent_sources={"github": "github"},
+            session_service=FakeSessionService(),
+            query="find bug X",
+        )
+
+    assert [r.model_dump() for r in response.results] == [
+        {"source": "github", "title": "gh issue", "url": "http://gh", "snippet": "s1"}
+    ]
+    assert response.summary == ""
+    assert any(e.startswith("summarizer: ") for e in response.errors)

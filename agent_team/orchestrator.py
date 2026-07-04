@@ -40,23 +40,24 @@ async def _query_one_agent(
 ) -> tuple[list[SearchResult], str | None]:
     user_id = f"agent-team-{uuid.uuid4()}"
     try:
-        text = await asyncio.wait_for(
-            run_agent_text(agent, session_service, user_id, query),
-            timeout=AGENT_TIMEOUT_SECONDS,
-        )
-    except asyncio.TimeoutError:
-        return [], f"{name}: timeout after {AGENT_TIMEOUT_SECONDS}s"
+        try:
+            text = await asyncio.wait_for(
+                run_agent_text(agent, session_service, user_id, query),
+                timeout=AGENT_TIMEOUT_SECONDS,
+            )
+        except asyncio.TimeoutError:
+            return [], f"{name}: timeout after {AGENT_TIMEOUT_SECONDS}s"
+
+        try:
+            results = parse_json_list(text, SearchResult)
+        except ResponseParseError as exc:
+            return [], f"{name}: {exc}"
+
+        for result in results:
+            result.source = source
+        return results, None
     except Exception as exc:  # noqa: BLE001 - one agent's failure must not abort the query
         return [], f"{name}: {exc}"
-
-    try:
-        results = parse_json_list(text, SearchResult)
-    except ResponseParseError as exc:
-        return [], f"{name}: {exc}"
-
-    for result in results:
-        result.source = source
-    return results, None
 
 
 async def handle_query(
@@ -69,10 +70,13 @@ async def handle_query(
     query: str,
 ) -> AgentTeamResponse:
     router_user_id = f"router-{uuid.uuid4()}"
-    router_text = await run_agent_text(router_agent, session_service, router_user_id, query)
     try:
+        router_text = await asyncio.wait_for(
+            run_agent_text(router_agent, session_service, router_user_id, query),
+            timeout=AGENT_TIMEOUT_SECONDS,
+        )
         selected_names = parse_router_decision(router_text, list(search_agents.keys()))
-    except ResponseParseError:
+    except Exception:  # noqa: BLE001 - a broken router must not abort the query
         selected_names = list(search_agents.keys())
 
     outcomes = await asyncio.gather(
@@ -81,12 +85,17 @@ async def handle_query(
                 name, search_agents[name], agent_sources[name], session_service, query
             )
             for name in selected_names
-        )
+        ),
+        return_exceptions=True,
     )
 
     results: list[SearchResult] = []
     errors: list[str] = []
-    for agent_results, error in outcomes:
+    for name, outcome in zip(selected_names, outcomes):
+        if isinstance(outcome, BaseException):
+            errors.append(f"{name}: {outcome}")
+            continue
+        agent_results, error = outcome
         results.extend(agent_results)
         if error:
             errors.append(error)
@@ -97,8 +106,16 @@ async def handle_query(
         f"Errors: {errors}"
     )
     summary_user_id = f"summarizer-{uuid.uuid4()}"
-    summary = await run_agent_text(
-        summarizer_agent, session_service, summary_user_id, summary_input
-    )
+    try:
+        summary = await asyncio.wait_for(
+            run_agent_text(summarizer_agent, session_service, summary_user_id, summary_input),
+            timeout=AGENT_TIMEOUT_SECONDS,
+        )
+    except asyncio.TimeoutError:
+        summary = ""
+        errors.append(f"summarizer: timeout after {AGENT_TIMEOUT_SECONDS}s")
+    except Exception as exc:  # noqa: BLE001 - a broken summarizer must not abort the query
+        summary = ""
+        errors.append(f"summarizer: {exc}")
 
     return AgentTeamResponse(summary=summary, results=results, errors=errors)
