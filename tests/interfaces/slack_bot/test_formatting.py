@@ -36,3 +36,12 @@ def test_format_block_kit_includes_error_context_block():
 
     context_block = next(b for b in blocks if b["type"] == "context")
     assert context_block["elements"][0]["text"] == ":warning: slack: timeout after 20.0s"
+
+
+def test_format_block_kit_omits_summary_section_when_summary_empty():
+    response = AgentTeamResponse(summary="", results=[], errors=["summarizer: timeout after 20.0s"])
+
+    blocks = format_block_kit(response)
+
+    assert all(b["type"] != "section" for b in blocks)
+    assert blocks[0]["type"] == "context"

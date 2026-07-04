@@ -2,9 +2,10 @@ from shared.schemas import AgentTeamResponse
 
 
 def format_block_kit(response: AgentTeamResponse) -> list[dict]:
-    blocks: list[dict] = [
-        {"type": "section", "text": {"type": "mrkdwn", "text": response.summary}},
-    ]
+    blocks: list[dict] = []
+
+    if response.summary:
+        blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": response.summary}})
 
     if response.results:
         blocks.append({"type": "divider"})
