@@ -8,6 +8,7 @@ dependencies = [
     "slack-sdk>=3.27",
     "pydantic>=2.6",
     "uvicorn>=0.30",
+    "mcp>=1.28.1",
 ]
 
 [dependency-groups]
