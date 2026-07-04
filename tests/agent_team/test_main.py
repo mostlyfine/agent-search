@@ -52,6 +52,49 @@ def test_create_app_wires_all_dependencies(monkeypatch, tmp_path):
     assert app == "asgi-app"
 
 
+A2A_CONFIG_TOML = """
+[llm]
+model = "gemini-2.0-pro"
+use_vertex_ai = false
+
+[agent_team]
+port = 8000
+
+[session]
+backend = "in_memory"
+
+[agents.slack]
+mode = "a2a"
+endpoint = "http://slack-agent:8001"
+token_env = "SLACK_USER_TOKEN"
+"""
+
+
+def test_create_app_does_not_require_token_env_for_a2a_agents(monkeypatch, tmp_path):
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(A2A_CONFIG_TOML, encoding="utf-8")
+    monkeypatch.setenv("AGENT_SEARCH_CONFIG", str(config_file))
+    monkeypatch.delenv("SLACK_USER_TOKEN", raising=False)
+    monkeypatch.delenv("GOOGLE_GENAI_USE_VERTEXAI", raising=False)
+
+    with patch("agent_team.main.build_agent") as mock_build_agent, \
+         patch("agent_team.main.build_router_agent") as mock_build_router, \
+         patch("agent_team.main.build_summarizer_agent") as mock_build_summarizer, \
+         patch("agent_team.main.AgentTeamAgent") as mock_team_agent_cls, \
+         patch("agent_team.main.to_a2a") as mock_to_a2a:
+        mock_slack_agent = MagicMock(description="Searches Slack.")
+        mock_build_agent.return_value = mock_slack_agent
+        mock_to_a2a.return_value = "asgi-app"
+
+        app = create_app()
+
+    mock_build_agent.assert_called_once()
+    call_args, call_kwargs = mock_build_agent.call_args
+    assert call_args[0] == "slack"
+    assert call_kwargs["token"] == ""
+    assert app == "asgi-app"
+
+
 def test_build_session_service_defaults_to_in_memory(tmp_path):
     from shared.config import load_config
 

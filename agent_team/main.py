@@ -25,7 +25,11 @@ def create_app():
     agent_sources = {}
     agent_descriptions = {}
     for name, agent_config in config.agents.items():
-        token = os.environ[agent_config.token_env] if agent_config.token_env else ""
+        token = (
+            os.environ[agent_config.token_env]
+            if agent_config.mode == "in_process" and agent_config.token_env
+            else ""
+        )
         agent = build_agent(name, agent_config, token=token, model=config.llm.model)
         search_agents[name] = agent
         agent_sources[name] = name

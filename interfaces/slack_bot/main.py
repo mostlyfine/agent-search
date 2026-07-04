@@ -1,4 +1,6 @@
+import asyncio
 import os
+import threading
 
 from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
@@ -15,7 +17,10 @@ def main() -> None:
 
     app = App(token=bot_token)
     client = AgentTeamClient(agent_team_endpoint=iface_config.agent_team_endpoint)
-    register_handlers(app, client)
+
+    loop = asyncio.new_event_loop()
+    threading.Thread(target=loop.run_forever, daemon=True).start()
+    register_handlers(app, client, loop)
 
     if iface_config.mode == "socket":
         app_token = os.environ["SLACK_APP_TOKEN"]
