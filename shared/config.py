@@ -57,7 +57,10 @@ def _coerce_like(current: Any, value: str) -> Any:
 def _set_nested(data: dict[str, Any], keys: list[str], value: str) -> None:
     cursor = data
     for key in keys[:-1]:
-        cursor = cursor.setdefault(key, {})
+        next_val = cursor.setdefault(key, {})
+        if not isinstance(next_val, dict):
+            raise ValueError(f"env override path conflicts with non-dict config value at '{key}'")
+        cursor = next_val
     leaf = keys[-1]
     cursor[leaf] = _coerce_like(cursor.get(leaf), value)
 

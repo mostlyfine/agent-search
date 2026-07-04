@@ -1,3 +1,5 @@
+import pytest
+
 from shared.config import load_config
 
 BASE_TOML = """
@@ -83,3 +85,14 @@ def test_env_override_coerces_int_and_bool(tmp_path):
 
     assert config.agent_team.port == 9000
     assert config.llm.use_vertex_ai is True
+
+
+def test_env_override_raises_clear_error_on_scalar_path_collision(tmp_path):
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(BASE_TOML, encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        load_config(
+            config_file,
+            env={"config__llm__model__extra": "1"},
+        )
