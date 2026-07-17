@@ -9,6 +9,28 @@ from pydantic import ConfigDict, SkipValidation
 
 from agent_team.orchestrator import handle_query
 
+_HISTORY_LINE_MAX_CHARS = 500
+
+
+def _format_history(ctx: InvocationContext, current_query: str) -> str:
+    """Render prior session turns so sub-agents can resolve follow-up questions."""
+    session = getattr(ctx, "session", None)
+    events = getattr(session, "events", None) or []
+    lines: list[str] = []
+    for event in events:
+        content = getattr(event, "content", None)
+        if not content or not content.parts:
+            continue
+        text = "".join(part.text or "" for part in content.parts).strip()
+        if not text:
+            continue
+        role = "user" if content.role == "user" else "assistant"
+        lines.append(f"{role}: {text[:_HISTORY_LINE_MAX_CHARS]}")
+    # The runner may have already appended the current turn to the session.
+    if lines and current_query and lines[-1] == f"user: {current_query[:_HISTORY_LINE_MAX_CHARS]}":
+        lines.pop()
+    return "\n".join(lines)
+
 
 class AgentTeamAgent(BaseAgent):
     """A2A entry point that delegates every incoming query to `handle_query`.
@@ -33,6 +55,12 @@ class AgentTeamAgent(BaseAgent):
         query = ""
         if ctx.user_content and ctx.user_content.parts:
             query = "".join(part.text or "" for part in ctx.user_content.parts)
+
+        history = _format_history(ctx, current_query=query)
+        if history:
+            query = (
+                f"Conversation so far:\n{history}\n\nCurrent question: {query}"
+            )
 
         response = await handle_query(
             router_agent=self.router_agent,
