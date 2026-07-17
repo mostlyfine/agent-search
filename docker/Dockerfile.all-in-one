@@ -13,4 +13,6 @@ RUN uv sync --frozen --no-dev
 EXPOSE 8000 8001
 ENV config__agents__slack__endpoint=http://localhost:8001
 ENV config__interfaces__slack_bot__agent_team_endpoint=http://localhost:8000
+ENV config__agent_team__host=localhost
+ENV config__agents__slack__host=localhost
 CMD ["supervisord", "-c", "/etc/supervisor/conf.d/agent-search.conf"]

@@ -10,6 +10,7 @@ use_vertex_ai = true
 
 [agents.slack]
 mode = "a2a"
+host = "slack-agent"
 port = 8001
 token_env = "SLACK_USER_TOKEN"
 """
@@ -33,5 +34,7 @@ def test_create_app_builds_agent_and_exposes_it_via_a2a(monkeypatch, tmp_path):
     assert kwargs["token"] == "xoxp-test-token"
     assert kwargs["model"] == "gemini-2.0-pro"
     assert os.environ["GOOGLE_GENAI_USE_VERTEXAI"] == "TRUE"
-    mock_to_a2a.assert_called_once_with(mock_build_agent.return_value, port=8001)
+    mock_to_a2a.assert_called_once_with(
+        mock_build_agent.return_value, host="slack-agent", port=8001
+    )
     assert app == "asgi-app"

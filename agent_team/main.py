@@ -1,20 +1,45 @@
+import asyncio
+import logging
 import os
 
 from google.adk.a2a.utils.agent_to_a2a import to_a2a
-from google.adk.sessions import DatabaseSessionService, InMemorySessionService
+from google.adk.agents import BaseAgent
+from google.adk.runners import Runner
 
-from shared.config import AppConfig, load_config
+from shared.config import load_config
+from shared.sessions import build_session_service
 from agent_team.agents_factory import build_agent
 from agent_team.router import build_router_agent
 from agent_team.server import AgentTeamAgent
 from agent_team.summarizer import build_summarizer_agent
 
+logger = logging.getLogger(__name__)
 
-def _build_session_service(config: AppConfig):
-    if config.session.backend == "database":
-        db_url = os.environ[config.session.db_url_env]
-        return DatabaseSessionService(db_url=db_url)
-    return InMemorySessionService()
+HEALTH_CHECK_TIMEOUT_SECONDS = 10.0
+
+
+def check_agent_health(agent: BaseAgent) -> bool:
+    """Probe an in-process agent's toolsets (e.g. MCP connections) at startup.
+
+    Per the spec, an agent whose MCP server is unreachable is skipped so it
+    does not burn a full query timeout on every request during the outage.
+    """
+    tools = getattr(agent, "tools", None)
+    if not isinstance(tools, (list, tuple)):
+        return True
+
+    async def _probe() -> None:
+        for tool in tools:
+            get_tools = getattr(tool, "get_tools", None)
+            if get_tools is not None:
+                await asyncio.wait_for(get_tools(), timeout=HEALTH_CHECK_TIMEOUT_SECONDS)
+
+    try:
+        asyncio.run(_probe())
+        return True
+    except Exception as exc:  # noqa: BLE001 - a broken agent must not break startup
+        logger.warning("agent %s failed its health check, skipping: %s", agent.name, exc)
+        return False
 
 
 def create_app():
@@ -31,16 +56,31 @@ def create_app():
             else ""
         )
         agent = build_agent(name, agent_config, token=token, model=config.llm.model)
+        if agent_config.mode == "in_process" and not check_agent_health(agent):
+            continue
         search_agents[name] = agent
         agent_sources[name] = name
         agent_descriptions[name] = agent.description
 
+    session_service = build_session_service(config.session)
     team_agent = AgentTeamAgent(
         name="agent_team",
         router_agent=build_router_agent(agent_descriptions, model=config.llm.model),
         summarizer_agent=build_summarizer_agent(model=config.llm.model),
         search_agents=search_agents,
         agent_sources=agent_sources,
-        session_service=_build_session_service(config),
+        session_service=session_service,
     )
-    return to_a2a(team_agent, port=config.agent_team.port)
+    # Pass an explicit runner so the A2A-facing conversation store honors the
+    # configured session backend (to_a2a's default runner is in-memory only),
+    # and an explicit host so the advertised agent card URL is reachable from
+    # other containers/services (to_a2a defaults to localhost).
+    runner = Runner(
+        agent=team_agent, app_name=team_agent.name, session_service=session_service
+    )
+    return to_a2a(
+        team_agent,
+        host=config.agent_team.host,
+        port=config.agent_team.port,
+        runner=runner,
+    )

@@ -13,4 +13,6 @@ def create_app():
     agent_config = config.agents["slack"]
     token = os.environ[agent_config.token_env]
     agent = build_slack_agent(agent_config, token=token, model=config.llm.model)
-    return to_a2a(agent, port=agent_config.port or 8001)
+    # host is the externally reachable name advertised in the agent card
+    # (to_a2a defaults to localhost, which breaks cross-container A2A calls).
+    return to_a2a(agent, host=agent_config.host, port=agent_config.port or 8001)

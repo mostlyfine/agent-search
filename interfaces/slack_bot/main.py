@@ -6,6 +6,7 @@ from slack_bolt import App
 from slack_bolt.adapter.socket_mode import SocketModeHandler
 
 from shared.config import load_config
+from shared.sessions import build_session_service
 from interfaces.slack_bot.app import register_handlers
 from interfaces.slack_bot.client import AgentTeamClient
 
@@ -16,7 +17,10 @@ def main() -> None:
     bot_token = os.environ[iface_config.token_env]
 
     app = App(token=bot_token)
-    client = AgentTeamClient(agent_team_endpoint=iface_config.agent_team_endpoint)
+    client = AgentTeamClient(
+        agent_team_endpoint=iface_config.agent_team_endpoint,
+        session_service=build_session_service(config.session),
+    )
 
     loop = asyncio.new_event_loop()
     threading.Thread(target=loop.run_forever, daemon=True).start()

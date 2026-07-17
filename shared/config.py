@@ -19,7 +19,9 @@ class SessionConfig(BaseModel):
 
 
 class AgentTeamServerConfig(BaseModel):
-    host: str = "0.0.0.0"
+    # Externally reachable hostname advertised in the A2A agent card
+    # (the bind address is uvicorn's --host, not this field).
+    host: str = "localhost"
     port: int = 8000
 
 
@@ -31,7 +33,9 @@ class SlackBotInterfaceConfig(BaseModel):
 
 class AgentConfig(BaseModel):
     mode: str = "in_process"
-    host: str = "0.0.0.0"
+    # Externally reachable hostname advertised in the A2A agent card
+    # (used only when this agent runs as its own A2A server).
+    host: str = "localhost"
     port: int | None = None
     endpoint: str | None = None
     token_env: str | None = None

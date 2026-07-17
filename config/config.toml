@@ -6,7 +6,10 @@ use_vertex_ai = false
 backend = "in_memory"
 
 [agent_team]
-host = "0.0.0.0"
+# host is the externally reachable name advertised in the A2A agent card.
+# Default matches the docker-compose service name; override with
+# config__agent_team__host for other topologies (e.g. localhost).
+host = "agent_team"
 port = 8000
 
 [interfaces.slack_bot]
@@ -21,7 +24,8 @@ instruction_path = "instructions/github.md"
 
 [agents.slack]
 mode = "a2a"
-host = "0.0.0.0"
+# host is the externally reachable name advertised in the A2A agent card.
+host = "slack-agent"
 port = 8001
 endpoint = "http://slack-agent:8001"
 token_env = "SLACK_USER_TOKEN"
