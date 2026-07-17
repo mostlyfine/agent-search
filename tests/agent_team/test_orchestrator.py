@@ -17,8 +17,14 @@ class FakeEvent:
 
 
 class FakeSessionService:
+    def __init__(self):
+        self.deleted: list[str] = []
+
     async def create_session(self, app_name, user_id, session_id=None):
         return MagicMock(id=session_id or f"session-for-{user_id}")
+
+    async def delete_session(self, app_name, user_id, session_id):
+        self.deleted.append(session_id)
 
 
 def make_fake_runner_factory(

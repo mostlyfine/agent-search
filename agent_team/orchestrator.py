@@ -20,15 +20,22 @@ async def run_agent_text(
     agent: BaseAgent, session_service: BaseSessionService, user_id: str, text: str
 ) -> str:
     session = await session_service.create_session(app_name=APP_NAME, user_id=user_id)
-    runner = Runner(agent=agent, app_name=APP_NAME, session_service=session_service)
-    message = types.Content(role="user", parts=[types.Part(text=text)])
-    final_text = ""
-    async for event in runner.run_async(
-        user_id=user_id, session_id=session.id, new_message=message
-    ):
-        if event.is_final_response() and event.content and event.content.parts:
-            final_text = "".join(part.text or "" for part in event.content.parts)
-    return final_text
+    try:
+        runner = Runner(agent=agent, app_name=APP_NAME, session_service=session_service)
+        message = types.Content(role="user", parts=[types.Part(text=text)])
+        final_text = ""
+        async for event in runner.run_async(
+            user_id=user_id, session_id=session.id, new_message=message
+        ):
+            if event.is_final_response() and event.content and event.content.parts:
+                final_text = "".join(part.text or "" for part in event.content.parts)
+        return final_text
+    finally:
+        # Sub-agent sessions are single-shot; without cleanup the store grows
+        # unboundedly for the lifetime of the process.
+        await session_service.delete_session(
+            app_name=APP_NAME, user_id=user_id, session_id=session.id
+        )
 
 
 async def _query_one_agent(
