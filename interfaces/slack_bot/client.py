@@ -5,6 +5,7 @@ from google.adk.runners import Runner
 from google.adk.sessions import BaseSessionService, InMemorySessionService
 from google.genai import types
 
+from shared.parsing import extract_text
 from shared.schemas import AgentTeamResponse
 
 APP_NAME = "agent_search_slack_bot"
@@ -36,5 +37,5 @@ class AgentTeamClient:
             user_id=user_id, session_id=session.id, new_message=message
         ):
             if event.is_final_response() and event.content and event.content.parts:
-                final_text = "".join(part.text or "" for part in event.content.parts)
+                final_text = extract_text(event.content)
         return AgentTeamResponse.model_validate_json(final_text)

@@ -4,6 +4,7 @@ import json
 import re
 from typing import TypeVar
 
+from google.genai import types
 from pydantic import BaseModel, ValidationError
 
 _JSON_BLOCK_RE = re.compile(r"```json\s*(.*?)\s*```", re.DOTALL)
@@ -13,6 +14,12 @@ T = TypeVar("T", bound=BaseModel)
 
 class ResponseParseError(Exception):
     pass
+
+
+def extract_text(content: types.Content | None) -> str:
+    if not content or not content.parts:
+        return ""
+    return "".join(part.text or "" for part in content.parts)
 
 
 def extract_json_block(text: str) -> str:

@@ -7,28 +7,33 @@ from google.adk.sessions import BaseSessionService
 from google.genai import types
 from pydantic import ConfigDict, SkipValidation
 
+from shared.parsing import extract_text
 from agent_team.orchestrator import handle_query
 
 _HISTORY_LINE_MAX_CHARS = 500
+_HISTORY_MAX_EVENTS = 20
 
 
 def _format_history(ctx: InvocationContext, current_query: str) -> str:
     """Render prior session turns so sub-agents can resolve follow-up questions."""
     session = getattr(ctx, "session", None)
-    events = getattr(session, "events", None) or []
+    events = list(getattr(session, "events", None) or [])
+    # The runner may have already appended the current turn to the session.
+    if events:
+        last_content = getattr(events[-1], "content", None)
+        if last_content and last_content.role == "user" and extract_text(last_content).strip() == current_query:
+            events = events[:-1]
+
     lines: list[str] = []
-    for event in events:
+    for event in events[-_HISTORY_MAX_EVENTS:]:
         content = getattr(event, "content", None)
         if not content or not content.parts:
             continue
-        text = "".join(part.text or "" for part in content.parts).strip()
+        text = extract_text(content).strip()
         if not text:
             continue
         role = "user" if content.role == "user" else "assistant"
         lines.append(f"{role}: {text[:_HISTORY_LINE_MAX_CHARS]}")
-    # The runner may have already appended the current turn to the session.
-    if lines and current_query and lines[-1] == f"user: {current_query[:_HISTORY_LINE_MAX_CHARS]}":
-        lines.pop()
     return "\n".join(lines)
 
 
@@ -52,9 +57,7 @@ class AgentTeamAgent(BaseAgent):
     session_service: SkipValidation[BaseSessionService]
 
     async def _run_async_impl(self, ctx: InvocationContext):
-        query = ""
-        if ctx.user_content and ctx.user_content.parts:
-            query = "".join(part.text or "" for part in ctx.user_content.parts)
+        query = extract_text(ctx.user_content)
 
         history = _format_history(ctx, current_query=query)
         if history:

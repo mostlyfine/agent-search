@@ -8,7 +8,7 @@ from google.adk.runners import Runner
 from google.adk.sessions import BaseSessionService
 from google.genai import types
 
-from shared.parsing import ResponseParseError, parse_json_list
+from shared.parsing import ResponseParseError, extract_text, parse_json_list
 from shared.schemas import AgentTeamResponse, SearchResult
 from agent_team.router import parse_router_decision
 
@@ -28,7 +28,7 @@ async def run_agent_text(
             user_id=user_id, session_id=session.id, new_message=message
         ):
             if event.is_final_response() and event.content and event.content.parts:
-                final_text = "".join(part.text or "" for part in event.content.parts)
+                final_text = extract_text(event.content)
         return final_text
     finally:
         # Sub-agent sessions are single-shot; without cleanup the store grows

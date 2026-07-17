@@ -28,14 +28,15 @@ def check_agent_health(agent: BaseAgent) -> bool:
     if not isinstance(tools, (list, tuple)):
         return True
 
-    async def _probe() -> None:
-        for tool in tools:
-            get_tools = getattr(tool, "get_tools", None)
-            if get_tools is not None:
-                await asyncio.wait_for(get_tools(), timeout=HEALTH_CHECK_TIMEOUT_SECONDS)
+    probeable_tools = [tool for tool in tools if getattr(tool, "get_tools", None)]
+    if not probeable_tools:
+        return True
+
+    async def _probe_all() -> None:
+        await asyncio.gather(*(tool.get_tools() for tool in probeable_tools))
 
     try:
-        asyncio.run(_probe())
+        asyncio.run(asyncio.wait_for(_probe_all(), timeout=HEALTH_CHECK_TIMEOUT_SECONDS))
         return True
     except Exception as exc:  # noqa: BLE001 - a broken agent must not break startup
         logger.warning("agent %s failed its health check, skipping: %s", agent.name, exc)
