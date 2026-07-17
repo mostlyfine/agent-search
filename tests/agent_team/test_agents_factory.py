@@ -10,13 +10,20 @@ from agent_team.agents_factory import build_agent
 def test_build_agent_in_process_delegates_to_github_builder():
     config = AgentConfig(mode="in_process", token_env="GITHUB_TOKEN")
 
-    with patch("agent_team.agents_factory.build_github_agent") as mock_builder:
+    with patch("agents.github.agent.build_github_agent") as mock_builder:
         mock_builder.return_value = "github-agent-instance"
 
         result = build_agent("github", config, token="tok", model="gemini-2.0-pro")
 
     mock_builder.assert_called_once_with(config, token="tok", model="gemini-2.0-pro")
     assert result == "github-agent-instance"
+
+
+def test_build_agent_in_process_rejects_unknown_agent_name_with_clear_error():
+    config = AgentConfig(mode="in_process", token_env="SOME_TOKEN")
+
+    with pytest.raises(ValueError, match="no in-process agent found for 'nonexistent'"):
+        build_agent("nonexistent", config, token="tok")
 
 
 def test_build_agent_a2a_builds_remote_agent():
