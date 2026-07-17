@@ -5,6 +5,11 @@ import asyncio
 from interfaces.slack_bot.client import AgentTeamClient
 from interfaces.slack_bot.formatting import format_block_kit
 
+# The orchestration pipeline's internal worst case is three sequential
+# 20s phases (router → agents → summarizer) = 60s; leave headroom for
+# A2A/HTTP transport so a legitimately slow query is not cut off spuriously.
+QUERY_TIMEOUT_SECONDS = 90
+
 
 def register_handlers(app, client: AgentTeamClient, loop: asyncio.AbstractEventLoop) -> None:
     @app.event("app_mention")
@@ -17,7 +22,7 @@ def register_handlers(app, client: AgentTeamClient, loop: asyncio.AbstractEventL
         try:
             response = asyncio.run_coroutine_threadsafe(
                 client.query(session_id=session_id, user_id=channel, text=text), loop
-            ).result(timeout=60)
+            ).result(timeout=QUERY_TIMEOUT_SECONDS)
         except Exception as exc:
             say(text=f"検索処理でエラーが発生しました: {exc}", thread_ts=thread_ts)
             return
