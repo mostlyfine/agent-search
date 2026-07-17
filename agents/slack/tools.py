@@ -18,7 +18,7 @@ def make_search_slack_messages(client: WebClient) -> Callable[[str], list[dict]]
         matches = response.get("messages", {}).get("matches", [])
         return [
             {
-                "title": match.get("channel", {}).get("name", "unknown-channel"),
+                "title": (match.get("channel") or {}).get("name", "unknown-channel"),
                 "url": match.get("permalink", ""),
                 "snippet": match.get("text", ""),
             }

@@ -32,3 +32,19 @@ def test_search_slack_messages_returns_empty_list_when_no_matches():
     search = make_search_slack_messages(client)
 
     assert search("nothing") == []
+
+
+def test_search_slack_messages_falls_back_when_channel_is_null():
+    client = MagicMock()
+    client.search_messages.return_value = {
+        "messages": {
+            "matches": [
+                {"channel": None, "permalink": "https://slack.example/1", "text": "dm hit"}
+            ]
+        }
+    }
+    search = make_search_slack_messages(client)
+
+    assert search("dm") == [
+        {"title": "unknown-channel", "url": "https://slack.example/1", "snippet": "dm hit"}
+    ]
