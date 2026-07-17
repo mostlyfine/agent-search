@@ -11,7 +11,8 @@ Available search agents:
 Given the user's message, decide which agent name(s) should be queried.
 Respond ONLY with a fenced ```json code block containing a JSON array of agent name strings,
 chosen from the available agent names above. Include every agent that is relevant; you may
-include more than one.
+include more than one. If no agent is relevant to the message, respond with an empty JSON
+array [].
 """
 
 
@@ -38,6 +39,8 @@ def parse_router_decision(text: str, known_agent_names: list[str]) -> list[str]:
         raise ResponseParseError("expected a JSON array of strings")
 
     selected = [name for name in data if name in known_agent_names]
-    if not selected:
+    if not selected and data:
+        # A non-empty selection with no known names is a hallucinated response;
+        # an empty array is a deliberate "no agent is relevant" decision.
         raise ResponseParseError("no known agent names selected")
     return selected

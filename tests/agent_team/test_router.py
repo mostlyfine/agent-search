@@ -38,3 +38,8 @@ def test_parse_router_decision_raises_when_no_known_names_selected():
 def test_parse_router_decision_raises_on_invalid_json():
     with pytest.raises(ResponseParseError):
         parse_router_decision("not json", ["github", "slack"])
+
+
+def test_parse_router_decision_treats_empty_array_as_deliberate_none():
+    text = "```json\n[]\n```"
+    assert parse_router_decision(text, ["github", "slack"]) == []
