@@ -16,6 +16,10 @@ class LlmConfig(BaseModel):
 class SessionConfig(BaseModel):
     backend: str = "in_memory"
     db_url_env: str | None = None
+    # Used only when backend = "gcs": name of the env var holding the bucket
+    # name, and the object-name prefix inside that bucket.
+    gcs_bucket_env: str | None = None
+    gcs_prefix: str = "agent-search-sessions"
 
 
 class AgentTeamServerConfig(BaseModel):

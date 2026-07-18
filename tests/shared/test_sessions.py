@@ -29,3 +29,33 @@ def test_database_backend_without_db_url_env_raises_clear_error():
 
     with pytest.raises(ValueError, match="db_url_env"):
         build_session_service(config)
+
+
+def test_gcs_backend_reads_bucket_from_named_env(monkeypatch):
+    monkeypatch.setenv("SESSION_GCS_BUCKET", "my-sessions-bucket")
+    config = SessionConfig(
+        backend="gcs", gcs_bucket_env="SESSION_GCS_BUCKET", gcs_prefix="custom-prefix"
+    )
+
+    with patch("shared.gcs_session_service.GcsSessionService") as mock_gcs_cls:
+        mock_gcs_cls.return_value = "gcs-service"
+        service = build_session_service(config)
+
+    mock_gcs_cls.assert_called_once_with(
+        bucket_name="my-sessions-bucket", prefix="custom-prefix"
+    )
+    assert service == "gcs-service"
+
+
+def test_gcs_backend_without_bucket_env_raises_clear_error():
+    config = SessionConfig(backend="gcs", gcs_bucket_env=None)
+
+    with pytest.raises(ValueError, match="gcs_bucket_env"):
+        build_session_service(config)
+
+
+def test_unknown_backend_raises_instead_of_silently_falling_back():
+    config = SessionConfig(backend="redis")
+
+    with pytest.raises(ValueError, match="unknown session backend"):
+        build_session_service(config)
