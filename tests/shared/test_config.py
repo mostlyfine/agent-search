@@ -96,3 +96,34 @@ def test_env_override_raises_clear_error_on_scalar_path_collision(tmp_path):
             config_file,
             env={"config__llm__model__extra": "1"},
         )
+
+
+def test_agent_team_history_defaults_to_enabled(tmp_path):
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(BASE_TOML, encoding="utf-8")
+
+    config = load_config(config_file, env={})
+
+    assert config.agent_team.history.enabled is True
+
+
+def test_agent_team_history_can_be_disabled_via_toml(tmp_path):
+    toml_with_history_disabled = BASE_TOML + "\n[agent_team.history]\nenabled = false\n"
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(toml_with_history_disabled, encoding="utf-8")
+
+    config = load_config(config_file, env={})
+
+    assert config.agent_team.history.enabled is False
+
+
+def test_agent_team_history_can_be_disabled_via_env_override(tmp_path):
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(BASE_TOML, encoding="utf-8")
+
+    config = load_config(
+        config_file,
+        env={"config__agent_team__history__enabled": "false"},
+    )
+
+    assert config.agent_team.history.enabled is False

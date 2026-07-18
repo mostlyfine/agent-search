@@ -12,6 +12,9 @@ backend = "in_memory"
 host = "agent_team"
 port = 8000
 
+[agent_team.history]
+enabled = true
+
 [interfaces.slack_bot]
 mode = "socket"
 token_env = "SLACK_BOT_TOKEN"

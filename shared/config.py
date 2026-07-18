@@ -22,11 +22,16 @@ class SessionConfig(BaseModel):
     gcs_prefix: str = "agent-search-sessions"
 
 
+class ConversationHistoryConfig(BaseModel):
+    enabled: bool = True
+
+
 class AgentTeamServerConfig(BaseModel):
     # Externally reachable hostname advertised in the A2A agent card
     # (the bind address is uvicorn's --host, not this field).
     host: str = "localhost"
     port: int = 8000
+    history: ConversationHistoryConfig = ConversationHistoryConfig()
 
 
 class SlackBotInterfaceConfig(BaseModel):

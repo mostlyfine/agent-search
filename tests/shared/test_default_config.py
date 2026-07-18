@@ -12,3 +12,9 @@ def test_default_config_file_loads_and_declares_both_agents():
     assert config.agents["github"].mode == "in_process"
     assert config.agents["slack"].mode == "in_process"
     assert "slack_bot" in config.interfaces
+
+
+def test_default_config_history_enabled_by_default():
+    config = load_config(CONFIG_PATH, env={})
+
+    assert config.agent_team.history.enabled is True
