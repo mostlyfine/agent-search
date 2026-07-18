@@ -99,3 +99,15 @@ variable "max_instances" {
   description = "Maximum number of instances."
   default     = 2
 }
+
+variable "session_storage_bucket_name" {
+  type        = string
+  description = "GCS bucket name for session (conversation history) storage. Must be globally unique across all of GCP. When set, this bucket is created and the Cloud Run service is wired to use session backend=\"gcs\" automatically. Leave null to keep the default in_memory session backend."
+  default     = null
+}
+
+variable "session_gcs_prefix" {
+  type        = string
+  description = "Object path prefix inside the session storage bucket (used only when session_storage_bucket_name is set)."
+  default     = "agent-search-sessions"
+}

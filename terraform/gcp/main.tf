@@ -19,6 +19,16 @@ locals {
   )
 
   llm_service_account_roles = var.use_vertex_ai ? ["roles/aiplatform.user"] : []
+
+  # SESSION_GCS_BUCKET holds the bucket name itself, not a secret, so it's a
+  # plain env var (mirrors shared/sessions.py::build_session_service reading
+  # os.environ[config.gcs_bucket_env]).
+  session_env_vars = local.session_storage_enabled ? {
+    config__session__backend        = "gcs"
+    config__session__gcs_bucket_env = "SESSION_GCS_BUCKET"
+    config__session__gcs_prefix     = var.session_gcs_prefix
+    SESSION_GCS_BUCKET              = var.session_storage_bucket_name
+  } : {}
 }
 
 module "agent_search" {
@@ -37,11 +47,14 @@ module "agent_search" {
     # config__agent_team__host / config__agents__slack__* overrides needed
     # for the three supervisord-managed processes to reach each other inside
     # this single container, so they are not repeated here.
-    env_vars = {
-      config__llm__use_vertex_ai          = tostring(var.use_vertex_ai)
-      config__llm__model                  = var.llm_model
-      config__interfaces__slack_bot__mode = "http"
-    }
+    env_vars = merge(
+      {
+        config__llm__use_vertex_ai          = tostring(var.use_vertex_ai)
+        config__llm__model                  = var.llm_model
+        config__interfaces__slack_bot__mode = "http"
+      },
+      local.session_env_vars
+    )
 
     env_secret_vars = {
       for name, secret_id in local.secret_ids : name => { secret = secret_id, version = "latest" }

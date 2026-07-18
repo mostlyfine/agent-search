@@ -44,6 +44,7 @@ terraform apply
 - **LLM認証**: デフォルト(`use_vertex_ai = true`)ではVertex AI + Cloud RunランタイムサービスアカウントのADCを使う(`roles/aiplatform.user`を自動付与)。Gemini API Keyを使う場合は`use_vertex_ai = false`と`google_api_key_secret_id`を設定する。
 - **メモリ**: 1コンテナで3プロセスを起動するため、デフォルトの`memory = "1Gi"`は単一プロセス構成より余裕を持たせている。負荷に応じて調整する。
 - **ポート**: Cloud Runが外部公開するのはSlack Bot用ポート(デフォルト8080、`$PORT`を動的に読む)のみ。Agent Team(8000)・Slack Agent(8001)はコンテナ内`localhost`でのみ疎通し、外部からは到達しない。
+- **セッション永続化(GCS)**: `session_storage_bucket_name`を設定すると、セッション(会話履歴)永続化用のGCSバケットを作成し、Cloud RunランタイムSAへの権限付与、`config__session__backend=gcs`等の環境変数配線まですべて自動で行う(`shared/gcs_session_service.py`のバックエンド)。**バケット名はGCP全体でグローバルに一意**である必要がある点に注意(Artifact Registryリポジトリ名やCloud Runサービス名と異なりプロジェクトスコープではない)。未設定であればデフォルトの`in_memory`のまま(スケールアウト時に会話継続がインスタンス間で共有されない点は許容する運用向け)。
 
 ## 変数一覧
 
