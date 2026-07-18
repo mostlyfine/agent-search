@@ -59,6 +59,8 @@ def test_create_app_wires_all_dependencies(monkeypatch, tmp_path):
         runner=mock_runner_cls.return_value,
     )
     assert app == "asgi-app"
+    _, team_kwargs = mock_team_agent_cls.call_args
+    assert team_kwargs["history_enabled"] is True
 
 
 A2A_CONFIG_TOML = """
@@ -155,3 +157,28 @@ def test_check_agent_health_returns_true_when_toolset_probe_succeeds():
 
 def test_check_agent_health_returns_true_for_plain_function_tools():
     assert check_agent_health(_agent_with_tools([lambda query: []])) is True
+
+
+def test_create_app_wires_history_enabled_flag_when_disabled_in_config(monkeypatch, tmp_path):
+    config_file = tmp_path / "config.toml"
+    config_file.write_text(
+        CONFIG_TOML + "\n[agent_team.history]\nenabled = false\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AGENT_SEARCH_CONFIG", str(config_file))
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp-test-token")
+    monkeypatch.delenv("GOOGLE_GENAI_USE_VERTEXAI", raising=False)
+
+    with patch("agent_team.main.build_agent") as mock_build_agent, \
+         patch("agent_team.main.build_router_agent"), \
+         patch("agent_team.main.build_summarizer_agent"), \
+         patch("agent_team.main.AgentTeamAgent") as mock_team_agent_cls, \
+         patch("agent_team.main.Runner"), \
+         patch("agent_team.main.to_a2a") as mock_to_a2a:
+        mock_build_agent.return_value = MagicMock(description="Searches GitHub.")
+        mock_to_a2a.return_value = "asgi-app"
+
+        create_app()
+
+    _, team_kwargs = mock_team_agent_cls.call_args
+    assert team_kwargs["history_enabled"] is False

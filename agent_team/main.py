@@ -71,6 +71,7 @@ def create_app():
         search_agents=search_agents,
         agent_sources=agent_sources,
         session_service=session_service,
+        history_enabled=config.agent_team.history.enabled,
     )
     # Pass an explicit runner so the A2A-facing conversation store honors the
     # configured session backend (to_a2a's default runner is in-memory only),
