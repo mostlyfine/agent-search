@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars and fill in real values. terraform.tfvars is
+# gitignored; never commit real secret IDs or project identifiers here if
+# they are themselves sensitive.
+
+project_id = "my-gcp-project"
+region     = "asia-northeast1"
+
+image = "asia-northeast1-docker.pkg.dev/my-gcp-project/agent-search/agent-search:latest"
+
+github_token_secret_id     = "github-token"
+slack_user_token_secret_id = "slack-user-token"
+slack_bot_token_secret_id  = "slack-bot-token"
+
+# use_vertex_ai = false
+# google_api_key_secret_id = "google-api-key"

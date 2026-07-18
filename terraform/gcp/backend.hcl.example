@@ -1,0 +1,6 @@
+# Copy to backend.hcl and fill in a pre-existing GCS bucket (versioning
+# recommended). Then: terraform init -backend-config=backend.hcl
+# backend.hcl is gitignored.
+
+bucket = "my-terraform-state-bucket"
+prefix = "agent-search/gcp"
