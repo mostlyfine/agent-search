@@ -6,7 +6,7 @@ from agent_team.server import AgentTeamAgent
 from shared.schemas import AgentTeamResponse
 
 
-def _make_team_agent():
+def _make_team_agent(history_enabled: bool = True):
     return AgentTeamAgent(
         name="agent_team",
         router_agent=MagicMock(),
@@ -14,6 +14,7 @@ def _make_team_agent():
         search_agents={"github": MagicMock()},
         agent_sources={"github": "github"},
         session_service=MagicMock(),
+        history_enabled=history_enabled,
     )
 
 
@@ -83,3 +84,20 @@ async def test_agent_team_agent_excludes_current_turn_from_history():
         [event async for event in team_agent._run_async_impl(ctx)]
 
     assert mock_handle_query.call_args.kwargs["query"] == "find bug X"
+
+
+async def test_agent_team_agent_skips_history_when_disabled():
+    team_agent = _make_team_agent(history_enabled=False)
+    fake_response = AgentTeamResponse(summary="done", results=[], errors=[])
+    ctx = _make_ctx(
+        "tell me more about that",
+        history_events=[
+            _make_event("user", "search auth errors on GitHub"),
+            _make_event("model", "found issue #42"),
+        ],
+    )
+
+    with patch("agent_team.server.handle_query", new=AsyncMock(return_value=fake_response)) as mock_handle_query:
+        [event async for event in team_agent._run_async_impl(ctx)]
+
+    assert mock_handle_query.call_args.kwargs["query"] == "tell me more about that"

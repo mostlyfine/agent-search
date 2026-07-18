@@ -55,15 +55,17 @@ class AgentTeamAgent(BaseAgent):
     search_agents: dict[str, SkipValidation[BaseAgent]]
     agent_sources: dict[str, str]
     session_service: SkipValidation[BaseSessionService]
+    history_enabled: bool = True
 
     async def _run_async_impl(self, ctx: InvocationContext):
         query = extract_text(ctx.user_content)
 
-        history = _format_history(ctx, current_query=query)
-        if history:
-            query = (
-                f"Conversation so far:\n{history}\n\nCurrent question: {query}"
-            )
+        if self.history_enabled:
+            history = _format_history(ctx, current_query=query)
+            if history:
+                query = (
+                    f"Conversation so far:\n{history}\n\nCurrent question: {query}"
+                )
 
         response = await handle_query(
             router_agent=self.router_agent,
