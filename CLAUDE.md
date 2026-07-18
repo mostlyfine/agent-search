@@ -37,7 +37,6 @@ uv run pytest tests/agent_team/test_router.py::test_parse_router_decision_raises
 
 # run a component locally (each is an ASGI app factory)
 uv run uvicorn agent_team.main:create_app --factory --host 0.0.0.0 --port 8000
-uv run uvicorn agents.slack.main:create_app --factory --host 0.0.0.0 --port 8001
 uv run python -m interfaces.slack_bot.main
 ```
 
@@ -45,10 +44,10 @@ Config is loaded from `config/config.toml` by default; override the path via `AG
 
 # Architecture
 
-This is a multi-agent search system built on Google ADK, composed of three independently deployable services that communicate over A2A (agent-to-agent, HTTP):
+This is a multi-agent search system built on Google ADK. By default it's two independently deployable processes that communicate over A2A (agent-to-agent, HTTP):
 
-- **`agent_team`** — the orchestrator. Exposes itself as an A2A server (`agent_team/main.py`). Routes a user query to relevant search agents, gathers results, and summarizes them.
-- **`agents/*`** — search agents (currently `github`, `slack`). Each can run `in_process` (imported directly into `agent_team`) or as its own standalone `a2a` server, selected per-agent via `config.toml`.
+- **`agent_team`** — the orchestrator, plus both search agents running `in_process` inside it (`github`, `slack`). Exposes itself as an A2A server (`agent_team/main.py`). Routes a user query to the relevant search agent(s), gathers results, and summarizes them.
+- **`agents/*`** — search agents (currently `github`, `slack`). Each can run `in_process` (imported directly into `agent_team`, the default for both) or as its own standalone `a2a` server, selected per-agent via `config.toml`.
 - **`interfaces/slack_bot`** — a Slack Bolt app that calls `agent_team` over A2A and renders the response as Block Kit.
 
 ## Request flow (`agent_team/orchestrator.py::handle_query`)
@@ -80,14 +79,14 @@ Adding a new in-process search agent requires **no changes to `agent_team` code*
 
 ## A2A host/port
 
-Each A2A server (`agent_team`, and any agent running in `a2a` mode) advertises a `host` in its agent card — this is **not** the bind address (uvicorn always binds `0.0.0.0`), it's the externally-reachable name other services use to reach it. This must match the deployment topology:
-- docker-compose: service name (e.g. `agent_team`, `slack-agent` — see `config/config.toml`)
+Each A2A server (`agent_team`, and any agent running in `a2a` mode — none by default) advertises a `host` in its agent card — this is **not** the bind address (uvicorn always binds `0.0.0.0`), it's the externally-reachable name other services use to reach it. With both search agents `in_process` by default, `agent_team` is the only A2A server in the default topology; this must still match the deployment topology:
+- docker-compose: service name (`agent_team` — see `config/config.toml`)
 - all-in-one Docker (supervisord, all processes on localhost): overridden to `localhost` via env in `docker/Dockerfile.all-in-one`
 - local dev: also `localhost` (the `AgentConfig`/`AgentTeamServerConfig` default)
 
 ## Deployment topologies
 
 Three ways to run this, all sharing the same `config/config.toml` (`docker-compose.yml`, `docker/Dockerfile.*`, `docker/Dockerfile.all-in-one` + `docker/supervisord.conf`):
-1. Per-process Docker containers (`agent_team`, `slack-agent`, `slack-bot`) via `docker-compose.yml`.
-2. Single all-in-one container running all three under `supervisord`.
+1. Per-process Docker containers (`agent_team`, `slack-bot`) via `docker-compose.yml`.
+2. Single all-in-one container running both under `supervisord`.
 3. Local processes via `uv run uvicorn ...` / `uv run python -m ...` (see Commands above).

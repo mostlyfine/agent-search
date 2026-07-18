@@ -10,5 +10,5 @@ def test_default_config_file_loads_and_declares_both_agents():
 
     assert set(config.agents.keys()) == {"github", "slack"}
     assert config.agents["github"].mode == "in_process"
-    assert config.agents["slack"].mode == "a2a"
+    assert config.agents["slack"].mode == "in_process"
     assert "slack_bot" in config.interfaces

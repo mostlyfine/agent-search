@@ -15,24 +15,27 @@ flowchart TB
         Search["search_agents へ並列問い合わせ\n(タイムアウト/エラーは個別に隔離)"]
         Summarizer["summarizer_agent\n結果を要約"]
         Router --> Search --> Summarizer
-    end
 
-    subgraph github_agent["agents/github"]
-        GitHub["github_agent\n(in_process or A2A)"]
-        GitHubMCP["GitHub MCP Server"]
-        GitHub --> GitHubMCP
-    end
+        subgraph github_agent["agents/github (in_process)"]
+            GitHub["github_agent"]
+            GitHubMCP["GitHub MCP Server"]
+            GitHub --> GitHubMCP
+        end
 
-    subgraph slack_agent["agents/slack (A2A server)"]
-        Slack["slack_agent"]
-        SlackAPI["Slack Web API\n(search.messages)"]
-        Slack --> SlackAPI
+        subgraph slack_agent["agents/slack (in_process)"]
+            Slack["slack_agent"]
+            SlackAPI["Slack Web API\n(search.messages)"]
+            Slack --> SlackAPI
+        end
+
+        Search --> GitHub
+        Search --> Slack
     end
 
     SlackBot -- "A2A" --> orchestrator
-    Search -- "in_process import\nor A2A" --> GitHub
-    Search -- "A2A" --> Slack
 ```
+
+デフォルトではagent_teamと両検索エージェントは同一プロセスで動作する(`mode = "in_process"`)。`config.toml`で`mode = "a2a"`に切り替えれば、任意のエージェントを独立したA2Aサーバーとして別プロセス/別コンテナで動かすこともできる。
 
 ### リクエストフロー（`agent_team/orchestrator.py::handle_query`）
 
@@ -79,7 +82,7 @@ uv sync
 | `SLACK_BOT_TOKEN` | `interfaces/slack_bot` のボット認証 |
 | `SLACK_APP_TOKEN` | `interfaces/slack_bot` の Socket Mode 接続 |
 
-設定は `config/config.toml` から読み込む。パスは `AGENT_SEARCH_CONFIG` で上書き可能、個々の値は `config__<section>__<key>` 形式の環境変数で上書きできる（例: `config__agents__slack__endpoint=...`）。
+設定は `config/config.toml` から読み込む。パスは `AGENT_SEARCH_CONFIG` で上書き可能、個々の値は `config__<section>__<key>` 形式の環境変数で上書きできる（例: `config__llm__model=...`）。
 
 ## 実行方法
 
@@ -87,7 +90,6 @@ uv sync
 
 ```bash
 uv run uvicorn agent_team.main:create_app --factory --host 0.0.0.0 --port 8000
-uv run uvicorn agents.slack.main:create_app --factory --host 0.0.0.0 --port 8001
 uv run python -m interfaces.slack_bot.main
 ```
 
@@ -101,7 +103,7 @@ docker compose up --build
 
 ```bash
 docker build -f docker/Dockerfile.all-in-one -t agent-search-all-in-one .
-docker run --env-file .env -p 8000:8000 -p 8001:8001 agent-search-all-in-one
+docker run --env-file .env -p 8000:8000 agent-search-all-in-one
 ```
 
 ## テスト

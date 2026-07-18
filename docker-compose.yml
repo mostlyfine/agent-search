@@ -8,16 +8,6 @@ services:
     environment:
       - GOOGLE_API_KEY
       - GITHUB_TOKEN
-      - config__agents__slack__endpoint=http://slack-agent:8001
-
-  slack-agent:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.slack_agent
-    ports:
-      - "8001:8001"
-    environment:
-      - GOOGLE_API_KEY
       - SLACK_USER_TOKEN
 
   slack-bot:
