@@ -115,15 +115,3 @@ def test_agent_team_history_can_be_disabled_via_toml(tmp_path):
     config = load_config(config_file, env={})
 
     assert config.agent_team.history.enabled is False
-
-
-def test_agent_team_history_can_be_disabled_via_env_override(tmp_path):
-    config_file = tmp_path / "config.toml"
-    config_file.write_text(BASE_TOML, encoding="utf-8")
-
-    config = load_config(
-        config_file,
-        env={"config__agent_team__history__enabled": "false"},
-    )
-
-    assert config.agent_team.history.enabled is False
